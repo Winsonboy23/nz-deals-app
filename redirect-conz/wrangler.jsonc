@@ -1,0 +1,13 @@
+// kitewise.co.nz（舊網址）的轉址 Worker，說明見 index.ts。跟主 Worker（../wrangler.jsonc 的 kitewise）是兩個 Worker，不共用任何東西。
+// 部署：在這個資料夾 `npx wrangler deploy`。DNS 的 kitewise.co.nz / www 兩筆 A 記錄要是橘雲（proxied）路由才會進來（11-05 搬進 Cloudflare 時就是）。
+{
+  "name": "kitewise-conz-redirect",
+  "main": "index.ts",
+  "compatibility_date": "2026-10-22",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "kitewise.co.nz/*", "zone_name": "kitewise.co.nz" },
+    { "pattern": "www.kitewise.co.nz/*", "zone_name": "kitewise.co.nz" }
+  ],
+  "observability": { "enabled": false }
+}
