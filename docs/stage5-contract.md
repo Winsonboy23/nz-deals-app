@@ -88,7 +88,7 @@
 ## 4. App 端（`?src=d1` 才走）
 
 - `src/lib/adminApi.ts`：`adminGet/Post/Put/Patch/Delete`（`apiFetch` 包一層；回應不是 JSON（被 Access 302 到登入頁）→ 整頁 `location.replace('/admin')` 一次，讓 Access 接手）。
-- `useAdmin`：d1 → `GET /admin/api/me`。
+- `useAdmin`：d1 → 只有在後台（`/admin` 或 `#/admin`）才 `GET /admin/api/me`；其他頁（「我的」的後台入口）看 `GET /auth/me` 回的 `admin`（2026-11-08 補：以前每個人在「我的」頁都打 /admin/api/me，被 Access 擋住後 adminApi 把整頁踢去 Access 登入頁）。
 - 七個 `components/admin/*.vue`：每個讀寫在 `useD1()` 時改叫上面的端點，形狀對齊所以畫面不改。
 - `main.ts`：`location.pathname === '/admin'` 且沒 hash → `#/admin`。
 - `vite.config.ts`：PWA `navigateFallbackDenylist: [/^\/admin/]`，`/admin` 一律走網路，Access 才攔得到。

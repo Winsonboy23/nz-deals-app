@@ -164,7 +164,10 @@ auth.get('/callback', async (c) => {
 // ── GET /auth/me ─────────────────────────────────────────────────────────────
 auth.get('/me', async (c) => {
   const user = await getUser(c)
-  return c.json({ user }, 200, { 'cache-control': 'no-store' })
+  // admin（2026-11-08）：給 App「我的」頁決定要不要顯示後台入口。以前前端打 /admin/api/me，那段被 Cloudflare Access 擋，
+  // 沒 Access 登入的一般使用者 fetch 失敗後整頁被踢去 Access 登入頁。這裡只看 kw_session 的 email 在不在 admins 表，後台本身的驗證不變。
+  const admin = !!(user?.email && (await c.env.DB.prepare('select 1 as ok from admins where lower(email) = ?').bind(user.email.toLowerCase()).first()))
+  return c.json({ user, admin }, 200, { 'cache-control': 'no-store' })
 })
 
 // ── POST /auth/logout ────────────────────────────────────────────────────────

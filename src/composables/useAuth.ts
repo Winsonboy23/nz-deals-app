@@ -8,6 +8,8 @@ import { apiFetch, authUrl, useD1 } from '../lib/api'
 
 const user = ref<User | null>(null)
 const ready = ref(false)
+/** d1：/auth/me 回的 admin（email 在 admins 表）。只給「我的」頁決定要不要顯示後台入口；後台本身另外驗（useAdmin） */
+const admin = ref(false)
 let started = false
 
 interface MeUser { id: string; email: string | null; name: string | null; avatar: string | null; lang: string; notify_push: boolean }
@@ -19,8 +21,9 @@ async function start(): Promise<void> {
   if (started) return
   started = true
   if (useD1()) {
-    const { status, data } = await apiFetch<{ user: MeUser | null }>('GET', '/auth/me')
+    const { status, data } = await apiFetch<{ user: MeUser | null; admin?: boolean }>('GET', '/auth/me')
     user.value = status === 200 && data?.user ? fromMe(data.user) : null
+    admin.value = status === 200 && !!data?.admin
     ready.value = true
     return
   }
@@ -48,6 +51,7 @@ async function signOut(): Promise<void> {
   if (useD1()) {
     await apiFetch('POST', '/auth/logout')
     user.value = null
+    admin.value = false
     return
   }
   await supabase.auth.signOut()
@@ -58,6 +62,7 @@ export function useAuth() {
   return {
     user,
     ready,
+    admin,
     isIn: computed(() => !!user.value),
     name: computed(() => String(user.value?.user_metadata?.full_name || user.value?.user_metadata?.name || user.value?.email || '')),
     avatar: computed(() => String(user.value?.user_metadata?.avatar_url || user.value?.user_metadata?.picture || '')),
