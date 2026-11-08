@@ -49,6 +49,8 @@ const selectedIds = ref<string[]>(onePerChain(readCache<string[]>('selected') ??
 const coords = ref<{ lat: number; lng: number } | null>(readCache('coords'))
 const query = ref('')
 const locating = ref<'idle' | 'busy' | 'ok' | 'denied'>(coords.value ? 'ok' : 'idle')
+/** 定位失敗的原因（locating === 'denied' 時看）：denied＝使用者拒絕或瀏覽器沒開、unavailable＝裝置的定位服務關著、timeout＝等太久沒回 */
+const locateError = ref<'denied' | 'unavailable' | 'timeout' | null>(null)
 
 async function loadStores(): Promise<void> {
   if (loading.value) return
@@ -70,9 +72,11 @@ function locate(): Promise<void> {
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) {
       locating.value = 'denied'
+      locateError.value = 'denied'
       return resolve()
     }
     locating.value = 'busy'
+    locateError.value = null
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         coords.value = { lat: pos.coords.latitude, lng: pos.coords.longitude }
@@ -80,11 +84,15 @@ function locate(): Promise<void> {
         locating.value = 'ok'
         resolve()
       },
-      () => {
+      (err) => {
+        // 1 = PERMISSION_DENIED、2 = POSITION_UNAVAILABLE、3 = TIMEOUT。
+        // 以前 timeout 8 秒：Safari／Firefox 連「等使用者按允許」的時間都算進去，按了允許回來早就逾時，
+        // 座標永遠是空的、每家店都「距離未知」（2026-11-08 使用者回報）。拉到 30 秒，開場畫面本來就有「改用鎮名搜尋」可以跳過。
+        locateError.value = err.code === 3 ? 'timeout' : err.code === 2 ? 'unavailable' : 'denied'
         locating.value = 'denied'
         resolve()
       },
-      { timeout: 8000, maximumAge: 1000 * 60 * 30 },
+      { timeout: 30000, maximumAge: 1000 * 60 * 30 },
     )
   })
 }
@@ -168,6 +176,7 @@ export function useStores() {
     loaded,
     loading,
     locating,
+    locateError,
     coords,
     query,
     ranked,

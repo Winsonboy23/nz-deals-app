@@ -188,9 +188,19 @@ const DICT: Record<string, { en: string; zh: string }> = {
     en: "Location is off — type a town instead.",
     zh: '定位沒開 —— 直接打鎮名。',
   },
+  'stores.timeout': {
+    en: 'Location took too long — tap the pin to try again, or type a town.',
+    zh: '定位等太久沒回 —— 點右邊的定位鈕再試一次，或直接打鎮名。',
+  },
+  'stores.unavailable': {
+    en: "Your device couldn't find its location — check Location Services, or type a town.",
+    zh: '裝置找不到位置 —— 看看定位服務有沒有開，或直接打鎮名。',
+  },
   'stores.none': { en: 'No store matches that.', zh: '找不到符合的店。' },
   'stores.nearby': { en: 'Nearby · not selected', zh: '附近 · 未選' },
-  'stores.more': { en: '{n} more — search by town to narrow it down.', zh: '還有 {n} 家 —— 打鎮名縮小範圍。' },
+  'stores.prev': { en: 'Previous', zh: '上一頁' },
+  'stores.next': { en: 'Next', zh: '下一頁' },
+  'stores.page': { en: 'Page {p} of {n}', zh: '第 {p} / {n} 頁' },
 
   'store.stale': { en: 'not updated this week', zh: '資料未更新' },
   'store.lastData': { en: 'Last data: {d}', zh: '最後資料：{d}' },

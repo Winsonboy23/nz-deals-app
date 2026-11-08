@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStores } from '../composables/useStores'
 import Loading from '../components/Loading.vue'
@@ -9,7 +9,7 @@ import { t } from '../composables/useI18n'
 import type { RankedStore } from '../composables/useStores'
 
 const router = useRouter()
-const { loaded, loading, locating, coords, query, ranked, selectedIds, islands, loadStores, locate, toggle, preselect } =
+const { loaded, loading, locating, locateError, coords, query, ranked, selectedIds, islands, loadStores, locate, toggle, preselect } =
   useStores()
 const { load } = useSpecials()
 
@@ -45,10 +45,20 @@ const matchChain = (r: RankedStore) => !chains.value.length || chains.value.incl
 
 const chosen = computed(() => ranked.value.filter((r) => r.selected))
 const candidates = computed(() => ranked.value.filter((r) => !r.selected && matchChain(r)))
-const nearby = computed(() =>
-  candidates.value.slice(0, query.value.trim() || chains.value.length ? 60 : 20),
-)
-const hidden = computed(() => candidates.value.length - nearby.value.length)
+
+/** 一頁 20 家，上一頁／下一頁翻（2026-11-08 使用者要的；以前只列前 20 家、其餘要打鎮名）。搜尋字或超市標籤一變就回第 1 頁。 */
+const PAGE = 20
+const page = ref(1)
+const pages = computed(() => Math.max(1, Math.ceil(candidates.value.length / PAGE)))
+const nearby = computed(() => candidates.value.slice((page.value - 1) * PAGE, page.value * PAGE))
+const listTop = ref<HTMLElement | null>(null)
+watch([query, chains], () => { page.value = 1 })
+watch(pages, (n) => { if (page.value > n) page.value = n })
+async function goPage(n: number) {
+  page.value = Math.min(Math.max(1, n), pages.value)
+  await nextTick()
+  listTop.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
 
 /** LOGO 在 public/brand/（GitHub Pages 的子路徑也要對，所以前面接 BASE_URL） */
 const logo = import.meta.env.BASE_URL + 'brand/kitewise-logo-a.svg'
@@ -135,7 +145,7 @@ async function done() {
     </div>
 
     <div v-if="locating === 'denied'" class="pad" style="margin-top: 10px">
-      <div class="note sub">{{ t('stores.denied') }}</div>
+      <div class="note sub">{{ t(locateError === 'timeout' ? 'stores.timeout' : locateError === 'unavailable' ? 'stores.unavailable' : 'stores.denied') }}</div>
     </div>
 
     <div v-if="islands.length === 1" class="pad" style="margin-top: 12px">
@@ -171,7 +181,7 @@ async function done() {
       </button>
     </div>
 
-    <div class="pad hrow" style="margin-top: 16px; margin-bottom: 8px">
+    <div ref="listTop" class="pad hrow" style="margin-top: 16px; margin-bottom: 8px; scroll-margin-top: 12px">
       <div style="font-size: 13px; font-weight: 700; color: var(--ink-2)">
         {{ t('stores.nearestFirst') }}
       </div>
@@ -221,8 +231,14 @@ async function done() {
             <div class="cb" :class="{ off: !r.hasData }">✓</div>
           </button>
         </div>
-        <div v-if="hidden > 0" class="sub muted" style="margin-top: 8px; font-size: 12.5px">
-          {{ t('stores.more', { n: hidden }) }}
+        <div v-if="pages > 1" style="margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+          <button class="chip" :disabled="page <= 1" :style="{ opacity: page <= 1 ? 0.4 : 1 }" @click="goPage(page - 1)">
+            ‹ {{ t('stores.prev') }}
+          </button>
+          <div class="sub" style="font-size: 13px; font-weight: 700">{{ t('stores.page', { p: page, n: pages }) }}</div>
+          <button class="chip" :disabled="page >= pages" :style="{ opacity: page >= pages ? 0.4 : 1 }" @click="goPage(page + 1)">
+            {{ t('stores.next') }} ›
+          </button>
         </div>
       </template>
       <div class="sub muted" style="margin-top: 8px; font-size: 12.5px">
