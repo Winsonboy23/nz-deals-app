@@ -39,7 +39,9 @@ async function start(): Promise<void> {
 
 function signIn(provider: 'google' | 'facebook' = 'google') {
   if (useD1()) {   // 階段 4 的 Worker 只接 Google；整頁跳去 Google，回來 Worker 會導回 return 那頁
-    location.href = authUrl('/auth/google?return=' + encodeURIComponent(location.hash || '#/me'))
+    // 從登入頁按的不要再回登入頁（11-08：登入成功卻停在「Sign in with Google」，看不出已登入），改落在「我的」
+    const ret = location.hash && !location.hash.startsWith('#/signin') ? location.hash : '#/me'
+    location.href = authUrl('/auth/google?return=' + encodeURIComponent(ret))
     return Promise.resolve()
   }
   return supabase.auth.signInWithOAuth({

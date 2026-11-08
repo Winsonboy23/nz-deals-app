@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useSiteSettings } from '../composables/useSiteSettings'
@@ -18,7 +18,8 @@ const signInError = computed(() => {
 /** Facebook 鈕：後台 settings.facebook_login = 'on' 才出現（Supabase 的 Facebook provider 設好之前按了會失敗） */
 const { facebookLogin } = useSiteSettings()
 const logo = import.meta.env.BASE_URL + 'brand/kitewise-logo-a.svg'
-if (isIn.value) void router.replace('/me')
+// 已登入就離開這頁。要用 watchEffect 不能只看一次：Worker 導回來時 /auth/me 還沒回，isIn 一開始是 false（11-08）
+watchEffect(() => { if (isIn.value) void router.replace('/me') })
 
 /** 按了之後那顆轉圈到 Google／Facebook 頁面出現為止；失敗才會回來把圈圈收掉。 */
 const busy = ref<'google' | 'facebook' | null>(null)
