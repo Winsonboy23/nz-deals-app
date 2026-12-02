@@ -351,9 +351,13 @@ ingest.post('/price-changes', async (c) => {
   if (typeof rows === 'string') return c.json({ error: rows }, 400)
   const bad = rows.findIndex((r) => !r.at || !r.store_id || !r.product_id || !['added', 'changed', 'removed'].includes(String(r.kind)))
   if (bad >= 0) return c.json({ error: `第 ${bad} 列缺 at / store_id / product_id 或 kind 不對` }, 400)
+  // 換檔保險（2026-12-02）：同一批裡一家店的新上架＋下架 ≥ 200 = 整批換，不逐筆存（爬蟲 diff.ts 已經會濾；這裡是擋還沒更新程式的機器）。改價照存
+  const bulk = new Map<string, number>()
+  for (const r of rows) if (r.kind !== 'changed') bulk.set(String(r.store_id), (bulk.get(String(r.store_id)) ?? 0) + 1)
+  const keep = rows.filter((r) => r.kind === 'changed' || (bulk.get(String(r.store_id)) ?? 0) < 200)
   const stmt = c.env.DB.prepare(`insert into price_changes (${CHANGE_COLS.join(', ')}) values (${CHANGE_COLS.map(() => '?').join(', ')})`)
-  for (let i = 0; i < rows.length; i += BATCH) await c.env.DB.batch(rows.slice(i, i + BATCH).map((r) => stmt.bind(...CHANGE_COLS.map((k) => sqlVal(k === 'chain' ? r.chain ?? String(r.store_id).split(':')[0] : r[k])))))
-  return c.json({ inserted: rows.length })
+  for (let i = 0; i < keep.length; i += BATCH) await c.env.DB.batch(keep.slice(i, i + BATCH).map((r) => stmt.bind(...CHANGE_COLS.map((k) => sqlVal(k === 'chain' ? r.chain ?? String(r.store_id).split(':')[0] : r[k])))))
+  return c.json({ inserted: keep.length, skipped: rows.length - keep.length })
 })
 
 // ── R2 快照 ──────────────────────────────────────────────────────────────────
