@@ -31,6 +31,7 @@
 //   POST /ingest/admin-jobs/claim          {kinds?, limit?} → {jobs}（pending → running）
 //   POST /ingest/admin-jobs/:id/result     {status: done|failed, log?}
 //   POST /ingest/health                    {at?, load, top, chrome, orphan, mem_free_mb}
+import { staleCheck } from './alert'
 import { Hono } from 'hono'
 import type { Env } from './env'
 import { writeSnapshot } from './snapshot'
@@ -343,6 +344,9 @@ ingest.post('/run/:id/finish', async (c) => {
   if (!r.meta.changes) return c.json({ error: 'run 不存在' }, 404)
   return c.json({ ok: true })
 })
+
+// ── 太久沒更新的警報（alert.ts）：手動看／手動寄（?send=1）──────────────────────
+ingest.get('/stale-check', async (c) => c.json(await staleCheck(c.env, { send: c.req.query('send') === '1' })))
 
 // ── 變動記錄（階段 6 第 1 塊）────────────────────────────────────────────────
 const CHANGE_COLS = ['at', 'store_id', 'chain', 'product_id', 'product_key', 'name', 'kind', 'old_price', 'new_price', 'old_text', 'new_text', 'old_promo', 'new_promo']

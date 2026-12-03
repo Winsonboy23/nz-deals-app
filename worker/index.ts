@@ -18,6 +18,7 @@ import live from './live'
 import admin from './admin'
 import { snapshotKey } from './snapshot'
 import { nzMonday } from './week'
+import { staleCheck } from './alert'
 
 export type { Env }
 
@@ -170,4 +171,8 @@ app.onError((err, c) => {
   return c.json({ error: 'internal' }, 500)
 })
 
-export default app
+export default {
+  fetch: app.fetch,
+  // 每天一次（wrangler.jsonc triggers.crons）：哪家連鎖太久沒更新就寄信（alert.ts）
+  scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(staleCheck(env, { send: true })),
+}

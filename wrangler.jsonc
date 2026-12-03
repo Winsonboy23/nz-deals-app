@@ -31,6 +31,8 @@
   ],
   // 費用保險：單次請求 CPU 超過 200 ms 就砍（正常請求幾 ms；/ingest 一批 1,000 列和重建一家店 3,000 多列的 R2 快照要幾十 ms，10-25 從 50 放寬）
   "limits": { "cpu_ms": 200 },
+  // 每天 22:00 UTC（台灣 06:00、爬蟲都跑完之後）：哪家連鎖超過 36 小時沒更新就寄信（worker/alert.ts）
+  "triggers": { "crons": ["0 22 * * *"] },
   // 公開值（anon key 本來就在前端 bundle 裡），不是機密。機密（INGEST_TOKEN 等）用 `wrangler secret put`。
   "vars": {
     // 階段 5（docs/stage5-contract.md）：後台的 Cloudflare Access。兩個都是公開值；空字串 = 沒開 Access（本機），Worker 退回 kw_session + admins 表

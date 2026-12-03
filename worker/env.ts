@@ -24,4 +24,9 @@ export type Env = {
   ACCESS_TEAM_DOMAIN?: string
   /** Access 應用程式的 AUD tag（公開值） */
   ACCESS_AUD?: string
+  // ── 太久沒更新的警報（alert.ts）──
+  /** `wrangler secret put RESEND_API_KEY`（跟爬蟲報告信同一把） */
+  RESEND_API_KEY?: string
+  /** `wrangler secret put ALERT_EMAIL_TO`：警報寄給誰 */
+  ALERT_EMAIL_TO?: string
 }
