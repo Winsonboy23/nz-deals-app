@@ -5,11 +5,12 @@ import type { Env } from './env'
 
 export const STALE_HOURS = 36
 
-export async function staleCheck(env: Env, o: { send: boolean }) {
+export async function staleCheck(env: Env, o: { send: boolean; hours?: number }) {
+  const limit = o.hours || STALE_HOURS   // hours：手動測試用（/ingest/stale-check?send=1&hours=1）
   const { results } = await env.DB.prepare('select chain_id as chain, max(last_fetched_at) as newest, count(*) as stores from stores where last_fetched_at is not null group by chain_id').all<{ chain: string; newest: string; stores: number }>()
   const now = Date.now()
   const chains = results.map((r) => ({ ...r, hours: Math.round((now - new Date(r.newest).getTime()) / 3600000) }))
-  const stale = chains.filter((r) => r.hours >= STALE_HOURS)
+  const stale = chains.filter((r) => r.hours >= limit)
   let sent = false
   if (o.send && stale.length && env.RESEND_API_KEY && env.ALERT_EMAIL_TO) {
     const nz = (iso: string) => new Date(iso).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland', dateStyle: 'medium', timeStyle: 'short' })
@@ -17,7 +18,7 @@ export async function staleCheck(env: Env, o: { send: boolean }) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({
-        from: 'KiteWise <onboarding@resend.dev>', to: [env.ALERT_EMAIL_TO], subject: `⚠ KiteWise：${stale.map((r) => r.chain).join('、')} 超過 ${STALE_HOURS} 小時沒更新`,
+        from: 'KiteWise <onboarding@resend.dev>', to: [env.ALERT_EMAIL_TO], subject: `⚠ KiteWise：${stale.map((r) => r.chain).join('、')} 超過 ${limit} 小時沒更新`,
         text: `${lines.join('\n')}\n\n先看爬蟲那台：排程有沒有卡住（ps 看 run.ts weekly 跑了多久）、網路通不通。\n這封信每天檢查一次，沒恢復就每天寄。`,
       }),
     })

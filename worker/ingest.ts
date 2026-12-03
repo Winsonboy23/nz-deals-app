@@ -346,7 +346,7 @@ ingest.post('/run/:id/finish', async (c) => {
 })
 
 // ── 太久沒更新的警報（alert.ts）：手動看／手動寄（?send=1）──────────────────────
-ingest.get('/stale-check', async (c) => c.json(await staleCheck(c.env, { send: c.req.query('send') === '1' })))
+ingest.get('/stale-check', async (c) => c.json(await staleCheck(c.env, { send: c.req.query('send') === '1', hours: Number(c.req.query('hours')) || undefined })))
 
 // ── 變動記錄（階段 6 第 1 塊）────────────────────────────────────────────────
 const CHANGE_COLS = ['at', 'store_id', 'chain', 'product_id', 'product_key', 'name', 'kind', 'old_price', 'new_price', 'old_text', 'new_text', 'old_promo', 'new_promo']
