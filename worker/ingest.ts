@@ -255,6 +255,23 @@ ingest.get('/last-runs', async (c) => {
     stores: stores.map((s) => ({ run_id: s.run_id, store_id: s.store_id, ok: !!s.ok, badges: parseJson<unknown>(s.badges, null), tree: parseJson<unknown>(s.tree, null) })),
   })
 })
+// 分批上傳用（爬蟲 2026-12-09，src/ingest.ts ingestSession）：這家連鎖這週已有的連鎖價。爬蟲拿來比，已有的不蓋、只記例外
+ingest.get('/chain-prices', async (c) => {
+  const chain = c.req.query('chain') ?? '', week = c.req.query('week') ?? ''
+  if (!['newworld', 'paknsave', 'woolworths'].includes(chain) || !WEEK.test(week)) return c.json({ error: 'chain 或 week 不對' }, 400)
+  const { results } = await c.env.DB.prepare('select product_key, price, regular_price, member_price, multi_buy, price_unit, unit_price from chain_prices where chain_id = ? and week_start = ?').bind(chain, week).all<Record<string, unknown>>()
+  return c.json(results.map((r) => ({ ...r, multi_buy: parseJson<unknown>(r.multi_buy as string | null, null) })))
+})
+// 這幾家店這週的店價只留清單裡的 key，其他刪掉（已經跟連鎖價一樣的舊例外價；不清的話快照會一直拿舊例外價蓋連鎖價）
+ingest.post('/store-prices/keep', async (c) => {
+  const b = (await c.req.json().catch(() => null)) as { week?: string; stores?: Record<string, string[]> } | null
+  if (!b?.week || !WEEK.test(b.week) || !b.stores || typeof b.stores !== 'object') return c.json({ error: 'week 或 stores 不對' }, 400)
+  const ids = Object.keys(b.stores)
+  if (ids.length > 50 || ids.some((id) => !STORE_ID.test(id) || !Array.isArray(b.stores![id]))) return c.json({ error: 'stores 不對（一次最多 50 家）' }, 400)
+  if (!ids.length) return c.json({ deleted: 0 })
+  const res = await c.env.DB.batch(ids.map((id) => c.env.DB.prepare('delete from store_prices where store_id = ?1 and week_start = ?2 and product_key not in (select value from json_each(?3))').bind(id, b.week, JSON.stringify(b.stores![id]))))
+  return c.json({ deleted: res.reduce((a, r) => a + (r.meta.changes ?? 0), 0) })
+})
 // 快抓用（爬蟲 2026-12-09）：這家連鎖認得的全部商品編號。爬蟲拿去一次 1000 個問各店現況，不用整家翻
 ingest.get('/known-ids', async (c) => {
   const chain = c.req.query('chain') ?? ''
