@@ -255,6 +255,13 @@ ingest.get('/last-runs', async (c) => {
     stores: stores.map((s) => ({ run_id: s.run_id, store_id: s.store_id, ok: !!s.ok, badges: parseJson<unknown>(s.badges, null), tree: parseJson<unknown>(s.tree, null) })),
   })
 })
+// 快抓用（爬蟲 2026-12-09）：這家連鎖認得的全部商品編號。爬蟲拿去一次 1000 個問各店現況，不用整家翻
+ingest.get('/known-ids', async (c) => {
+  const chain = c.req.query('chain') ?? ''
+  if (!['newworld', 'paknsave'].includes(chain)) return c.json({ error: 'chain 不對' }, 400)
+  const { results } = await c.env.DB.prepare('select product_id from chain_items where chain_id = ?').bind(chain).all<{ product_id: string }>()
+  return c.json(results.map((r) => r.product_id))
+})
 ingest.get('/catalog-age', async (c) => {
   const { results } = await c.env.DB.prepare('select id, catalog_at from stores').all<{ id: string; catalog_at: string | null }>()
   return c.json(results)
