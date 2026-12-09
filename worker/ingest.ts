@@ -493,6 +493,11 @@ ingest.get('/price-requests/pending-count', async (c) => {
 })
 
 // heartbeats 不在 0001 / 0002（契約列了但 migration 沒建）：第一次寫的時候建，之後的 migration 用 create table if not exists 也不會撞
+// 看各台機器回報的狀態（爬蟲 src/beat.ts 每 10 分鐘寫一次；name = crawl:<電腦名>:<跑什麼>）
+ingest.get('/heartbeats', async (c) => {
+  const { results } = await c.env.DB.prepare('select name, at, info from heartbeats order by at desc').all<{ name: string; at: string; info: string | null }>()
+  return c.json(results.map((r) => ({ name: r.name, at: r.at, minutesAgo: Math.round((Date.now() - new Date(r.at).getTime()) / 60000), info: parseJson<unknown>(r.info, null) })))
+})
 ingest.post('/heartbeat', async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { name?: string; info?: unknown }
   if (!b.name || typeof b.name !== 'string' || b.name.length > 60) return c.json({ error: 'name 不對' }, 400)
