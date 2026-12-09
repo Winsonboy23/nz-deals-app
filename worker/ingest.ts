@@ -263,7 +263,7 @@ ingest.get('/chain-prices', async (c) => {
   return c.json(results.map((r) => ({ ...r, multi_buy: parseJson<unknown>(r.multi_buy as string | null, null) })))
 })
 // 這幾家店這週的店價只留清單裡的 key，其他刪掉（已經跟連鎖價一樣的舊例外價；不清的話快照會一直拿舊例外價蓋連鎖價）
-ingest.post('/store-prices/keep', async (c) => {
+ingest.post('/keep-store-prices', async (c) => {
   const b = (await c.req.json().catch(() => null)) as { week?: string; stores?: Record<string, string[]> } | null
   if (!b?.week || !WEEK.test(b.week) || !b.stores || typeof b.stores !== 'object') return c.json({ error: 'week 或 stores 不對' }, 400)
   const ids = Object.keys(b.stores)
